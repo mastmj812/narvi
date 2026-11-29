@@ -1,5 +1,7 @@
 """PDP standoff (frac-hit) check: how close does each planned lateral land to an
-existing producer, in 3-D?
+existing producer, in 3-D? "Planned" = a generated well or an adopted BOX
+stick; the rule is the same for both, and a two-leg U-turn is tested leg by
+leg (the well's gap is its closest leg's).
 
 The wine-rack's min_interzone_offset only compares GENERATED benches with each
 other; a planned stick stacked on top of a producing parent (Vault S2: a WCA_1

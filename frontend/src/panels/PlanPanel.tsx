@@ -75,13 +75,14 @@ export function PlanPanel() {
 
   const savedDeals = new Set(scenarios.map((sc) => sc.deal_id));
 
-  // PDP standoff flags per bench: generated wells (not culled) whose nearest
-  // co-extent producer is inside the 3-D standoff — one line per well
-  const culledSet = new Set(culledWells);
+  // PDP standoff flags per bench: the planned wells of the working set
+  // (generated wells and adopted BOX sticks, culls and off benches already
+  // out) whose nearest co-extent producer is inside the 3-D standoff — one
+  // line per well. A warning: nothing is removed.
   const standoffByBench = new Map<string, string[]>();
   const seenWells = new Set<string>();
-  for (const p of result?.gunbarrel?.points ?? []) {
-    if (p.category !== "generated" || culledSet.has(p.well_name) || seenWells.has(p.well_name)) continue;
+  for (const p of planPts) {
+    if (p.category === "pdp" || seenWells.has(p.well_name)) continue;
     seenWells.add(p.well_name);
     if (p.pdp_gap_ft != null && p.pdp_gap_ft < PDP_STANDOFF_FT) {
       const l = standoffByBench.get(p.formation) ?? [];
@@ -389,14 +390,14 @@ export function PlanPanel() {
                       onChange={(e) => setBenchOpt(b.formation,
                         { min_lateral_ft: e.target.value === "" ? null : Number(e.target.value) })} />
                   </div>
-                  {(standoffByBench.get(b.formation) ?? []).map((t) => (
-                    <div key={t} className="note" style={{ color: "#b91c1c", paddingLeft: 12, marginTop: 0 }}
-                      title={`3-D gap to the nearest producer running alongside (co-extent) — under ${PDP_STANDOFF_FT} ft is a frac-hit risk. Warning only.`}>
-                      ⚠ {t}
-                    </div>
-                  ))}
                 </>
               )}
+              {src !== "off" && (standoffByBench.get(b.formation) ?? []).map((t) => (
+                <div key={t} className="note" style={{ color: "#b91c1c", paddingLeft: 12, marginTop: 0 }}
+                  title={`3-D gap to the nearest producer running alongside (co-extent) — under ${PDP_STANDOFF_FT} ft is a frac-hit risk. Warning only: the well stays in the plan.`}>
+                  ⚠ {t}
+                </div>
+              ))}
             </div>
           );
         })}

@@ -221,6 +221,9 @@ def prepare_curate(
                          req.category_overrides, wells, req.force)
     _classify_for_handoff(conn, wells, req.category_overrides)
     apply_novi_rep(conn, wells)
+    # frac-hit flag on the kept BOX sticks: the pdp_gap_* annotation rides each
+    # well's detail and the flags ride warehouse_notes, as on a composed save
+    standoff = check_pdp_standoff(conn, parcel, wells)
     # synthetic header params: a curate baseline is pass-through singles, not a run
     p = ScenarioParams(
         scenario_id=req.scenario_id, deal_id=req.deal_id, formation="", target_tvd_ft=0.0,
@@ -230,7 +233,8 @@ def prepare_curate(
         parcel=parcel, params=p, wells=wells,
         summary={"mode": "curate", "kept_benches": req.kept_benches,
                  "categories": list(cats), "culled_wells": req.culled_wells,
-                 "category_overrides": req.category_overrides},
+                 "category_overrides": req.category_overrides,
+                 "warehouse_notes": standoff},
         name=req.name, frame_azimuth_deg=frame_az)
 
 

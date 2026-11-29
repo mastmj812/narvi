@@ -29,6 +29,7 @@ from narvi.warehouse import (
 )
 
 from ..deps import get_conn
+from ..engine import check_pdp_standoff
 from ..models import (
     BenchInfoModel,
     DirectionFeasibilityModel,
@@ -64,6 +65,10 @@ def inventory(req: InventoryRequest, conn: psycopg.Connection = Depends(get_conn
     # here against their own legs (one indexed count per stick), the same gate
     # a save applies, so the display and the saved category agree.
     apply_handoff_support(conn, wells)
+    # 660 ft frac-hit flag on the adoptable BOX sticks (each leg of a U-turn):
+    # the same rule and the same producer ring a generated well gets, so the
+    # flag shows before anything is saved. A flag only: no stick is dropped.
+    check_pdp_standoff(conn, parcel, wells)
     unit_wells = [w for w in wells if not w.context]
     benches = bench_summary(unit_wells)                     # overlap inventory -> curate
     # Generation menu = the basin's FULL strat column (generate exists for benches

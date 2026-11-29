@@ -36,12 +36,20 @@ from .models import GenerateRequest, GenerateResponse
 PDP_STANDOFF_BUFFER_FT = 1320.0
 
 
+# What the standoff check judges: every PLANNED well, however it got into the
+# plan — generated here, or adopted from a BOX stick. An adopted stick 300 ft
+# off a producer frac-hits it just as a generated one does.
+STANDOFF_CATEGORIES: tuple[str, ...] = ("generated", "box")
+
+
 def check_pdp_standoff(conn, parcel, wells) -> list[str]:
-    """Frac-hit check of GENERATED wells against every horizontal producer in a
-    1,320 ft ring (unit membership NOT required — a parent in the next unit
-    frac-hits just the same). Annotates the wells (pdp_gap_*) and returns notes:
-    one per well inside the standoff, or a single all-clear line."""
-    planned = [w for w in wells if w.category == "generated"]
+    """Frac-hit check of the PLANNED wells — generated and adopted BOX sticks,
+    every leg of a U-turn — against every horizontal producer in a 1,320 ft
+    ring (unit membership NOT required — a parent in the next unit frac-hits
+    just the same). Annotates the wells (pdp_gap_*) and returns notes: one per
+    well inside the standoff, or a single all-clear line. A flag only: `wells`
+    is never filtered, reordered or moved here."""
+    planned = [w for w in wells if w.category in STANDOFF_CATEGORIES and not w.context]
     if not planned:
         return []
     pdp, _ = inventory_from_warehouse(conn, parcel, PDP_STANDOFF_BUFFER_FT, ("pdp",),
