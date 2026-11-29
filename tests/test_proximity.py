@@ -56,3 +56,16 @@ def test_pdp_without_tvd_is_skipped():
     pdp = _well("P", 0.0, (-2500, 50), (2500, 50), "pdp")
     w = _well("W", 11800, (-2500, 0), (2500, 0))
     assert apply_pdp_standoff([w], [pdp]) == [] and w.pdp_gap_ft is None
+
+
+def test_two_leg_box_stick_takes_its_closest_leg():
+    # an adopted BOX U-turn: the out leg is clear, the return leg runs 150 ft
+    # across and 80 ft above a producer -> the WELL carries that leg's gap
+    pdp = _well("P", 11880, (-2500, 150), (2500, 150), "pdp")
+    u = _well("BOX-U", 11800, (-2500, 1470), (2500, 1470), "box")
+    back = _well("x", 11800, (2500, 0), (-2500, 0)).legs[0]
+    u.legs.append(back)
+    notes = apply_pdp_standoff([u], [pdp])
+    assert u.pdp_gap_ft == 170.0 and u.pdp_gap_horiz_ft == 150.0 and u.pdp_gap_dtvd_ft == 80.0
+    assert len(notes) == 1 and "BOX-U" in notes[0]
+    assert len(u.legs) == 2                                 # annotated, never trimmed
