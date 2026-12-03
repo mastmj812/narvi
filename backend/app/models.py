@@ -27,7 +27,7 @@ class ScenarioParamsModel(BaseModel):
     drill_from: Literal["auto", "north", "south"] = "auto"   # U-turn surface side
     anchor: Literal["auto", "west", "east", "center"] = "auto"  # where rows hang
     min_lateral_ft: float = 4000.0
-    uturn_min_leg_to_leg_ft: float = 990.0
+    uturn_min_leg_to_leg_ft: float = 1200.0
     setback_ns_ft: float | None = None
     setback_ew_ft: float | None = None
     scenario_id: str = "s1"

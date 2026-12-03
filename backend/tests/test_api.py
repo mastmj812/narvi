@@ -44,7 +44,8 @@ def test_generate_uturn_has_turns():
     body = {
         "parcel": _synthetic_parcel_geojson(),
         "params": {"spacing_ft": 990, "setback_ft": 200, "formation": "WCA_1",
-                   "target_tvd_ft": 11500, "azimuth_deg": 0.0, "well_type": "uturn"},
+                   "target_tvd_ft": 11500, "azimuth_deg": 0.0, "well_type": "uturn",
+                       "uturn_min_leg_to_leg_ft": 990},
         "mode": "single",
     }
     r = client.post("/api/generate", json=body)

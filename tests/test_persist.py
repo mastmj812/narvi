@@ -16,7 +16,7 @@ def test_well_detail_survives_json_roundtrip():
     parcel = synthetic_section()
     p = ScenarioParams(formation="WCA_1", target_tvd_ft=11500, azimuth_deg=0.0,
                        spacing_ft=990, setback_ft=200, min_lateral_ft=4000,
-                       anchor="center", well_type="uturn")
+                       anchor="center", well_type="uturn", uturn_min_leg_to_leg_ft=990)
     wells, _, _ = generate_scenario(parcel, p)
     assert any(w.turn for w in wells) and any(w.turn is None for w in wells)
     for w in wells:
