@@ -50,7 +50,7 @@ def test_scenario_geojson_legs_are_wgs84_lonlat():
 
 def test_uturn_geojson_has_turn_features():
     parcel = synthetic_section()
-    wells, window, _ = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990))
+    wells, window, _ = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990, uturn_min_leg_to_leg_ft=990))
     fc = scenario_geojson(parcel, window, wells)
     turns = [f for f in fc["features"] if f["properties"]["kind"] == "turn"]
     assert len(turns) == 2  # 5 legs -> 2 U-turns + 1 single
@@ -92,7 +92,7 @@ def test_formation_colors_do_not_reindex_on_subset():
 
 def test_gunbarrel_links_for_uturns():
     parcel = synthetic_section()
-    wells, _, _ = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990))
+    wells, _, _ = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990, uturn_min_leg_to_leg_ft=990))
     data = gunbarrel_data(wells)
     assert len(data["links"]) == 2  # two U-turns linked at their TVD
     lk = data["links"][0]

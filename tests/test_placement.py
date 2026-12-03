@@ -58,8 +58,8 @@ def test_min_length_filters_short_laterals():
 
 def test_uturn_pairs_legs_with_turn():
     parcel = synthetic_section()
-    # 990 ft leg-to-leg = the floor (valid); R = 495 ft
-    wells, _, feas = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990))
+    # 990 ft leg-to-leg at an explicit 990 ft floor (the default is 1,200); R = 495 ft
+    wells, _, feas = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990, uturn_min_leg_to_leg_ft=990))
     uturns = [w for w in wells if w.well_type == "uturn"]
     singles = [w for w in wells if w.well_type == "single"]
     # 5 legs -> 2 U-turns (4 legs) + 1 single leftover
@@ -79,10 +79,20 @@ def test_uturn_pairs_legs_with_turn():
 
 def test_uturn_below_floor_falls_back_to_singles():
     parcel = synthetic_section()
-    # 880 ft leg-to-leg is below the 990 ft floor -> undrillable turn -> singles
+    # 880 ft leg-to-leg is below the floor (default 1,200 ft) -> undrillable turn -> singles
     wells, _, feas = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=880))
     assert wells and all(w.well_type == "single" for w in wells)
     assert "floor" in feas.note
+
+
+def test_uturn_default_floor_is_1200():
+    # Michael 2026-12-03: default leg-to-leg floor 1,200 ft (was 990).
+    parcel = synthetic_section()
+    assert ScenarioParams.__dataclass_fields__["uturn_min_leg_to_leg_ft"].default == 1200.0
+    below, _, feas = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=1190))
+    assert below and all(w.well_type == "single" for w in below) and "floor" in feas.note
+    at, _, _ = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=1200))
+    assert any(w.well_type == "uturn" for w in at)
 
 
 def test_uturn_dp_skip_beats_greedy():
@@ -95,7 +105,7 @@ def test_uturn_dp_skip_beats_greedy():
     from narvi.generate import _place_uturns
     from narvi.records import FT_PER_M
 
-    p = _params(well_type="uturn", spacing_ft=990, min_lateral_ft=7000)
+    p = _params(well_type="uturn", spacing_ft=990, min_lateral_ft=7000, uturn_min_leg_to_leg_ft=990)
     spacing_m = 990 / FT_PER_M
     legs = [(i * spacing_m, 0.0, ft / FT_PER_M)
             for i, ft in enumerate([2000, 6000, 6000, 6000, 6000])]
@@ -112,7 +122,7 @@ def test_uturn_dp_matches_greedy_on_uniform_unit():
     # On a regular section every pairing is compliant and equal, so the DP must
     # reproduce the greedy layout: 2 U-turns + one trailing leftover single.
     parcel = synthetic_section()
-    wells, _, feas = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990))
+    wells, _, feas = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990, uturn_min_leg_to_leg_ft=990))
     assert len([w for w in wells if w.well_type == "uturn"]) == 2
     assert len([w for w in wells if w.well_type == "single"]) == 1
     assert feas.legs == 5
@@ -345,7 +355,7 @@ def test_uturn_east_anchor_leftover_lands_on_far_side():
     # leftover (and any drop) lands on the far side.
     parcel = synthetic_section()   # 5,280 ft square; window 4,880 after 200 setback
     wells, _, feas = generate_scenario(parcel, _params(
-        well_type="uturn", spacing_ft=990, anchor="east", min_lateral_ft=8000))
+        well_type="uturn", spacing_ft=990, anchor="east", min_lateral_ft=8000, uturn_min_leg_to_leg_ft=990))
     # 5 rows -> 2 U-turns (2 x (4880-495) = 8,770 >= 8,000) + 1 single (4,880) dropped
     assert len(wells) == 2 and all(w.well_type == "uturn" for w in wells)
     assert feas.dropped == 1

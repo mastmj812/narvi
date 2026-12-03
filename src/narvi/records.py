@@ -41,9 +41,11 @@ class ScenarioParams:
     objective: str = "max_lateral"
     min_lateral_ft: float = 4000.0
     # U-turn leg-to-leg floor: below this the turn radius (leg-to-leg/2) is too
-    # tight to drill. 990 ft is a conservative hard floor — Novi's 214 real U-turns
-    # run ~1,400-1,600 ft typical (median 1,589); ~1,500 is a realistic default.
-    uturn_min_leg_to_leg_ft: float = 990.0
+    # tight to drill. Default 1,200 ft (Michael 2026-12-03; was 990, R = 495 ft,
+    # 11.6 deg/100 ft): R = 600 ft, 9.5 deg/100 ft. Novi's 214 real U-turns run
+    # ~1,400-1,600 ft typical (median 1,589). A saved scenario keeps the floor
+    # it was saved with.
+    uturn_min_leg_to_leg_ft: float = 1200.0
     # U-turn surface side for the whole DEAL: 'auto' (pick the side that drills more
     # footage), or 'north' / 'south' (force the heels/pad on that side; the turn
     # goes at the opposite, deep end). Resolved to turn_at_high using the azimuth.

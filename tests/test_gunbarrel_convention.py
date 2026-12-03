@@ -136,7 +136,7 @@ def test_symmetric_section_offsets_centered_on_parcel_centroid():
 
 def test_uturn_offsets_use_same_frame():
     parcel = synthetic_section()
-    wells, _, _ = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990))
+    wells, _, _ = generate_scenario(parcel, _params(well_type="uturn", spacing_ft=990, uturn_min_leg_to_leg_ft=990))
     cx = parcel.centroid.x
     for w in wells:
         for leg in w.legs:
