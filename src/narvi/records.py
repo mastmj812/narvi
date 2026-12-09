@@ -157,6 +157,16 @@ class InventoryWell:
     # same-bench PUD/RES sticks nearby (curated.intel_representative_sticks,
     # sql/35). None = not applicable (PDP/context) or not yet scored.
     novi_rep: dict | None = None
+    # BOX flow-unit screen of an adopted BOX stick (warehouse.apply_flow_screen;
+    # engineering_db box.stick_screen_record): the stick's whole bench row is
+    # flagged because a 300 ft TVD window of its DSU plans 2 or more laterals
+    # above the most drilled in those benches within 5 mi. A FLAG only: the
+    # stick is still adoptable inventory. flow_flag = 'row' (least drilled
+    # precedent) / 'either' (a substitute bench could give way; flow_alt) /
+    # 'reviewer' (BS3_S or WCXY, the reviewer chooses). None = not flagged.
+    flow_flag: str | None = None
+    flow_over_laterals: float | None = None    # laterals the window is over its cap
+    flow_alt: str | None = None                # the alternate bench row(s), '/'-joined
 
 
 @dataclass

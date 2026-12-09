@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PDP_STANDOFF_FT, plusOffsetBearingDeg, type GunbarrelData } from "../api/client";
+import { FLOW_COLOR, FLOW_HINT, PDP_STANDOFF_FT, flowText, plusOffsetBearingDeg, type GunbarrelData } from "../api/client";
 import { colorForBlueox, colorForSupport, SUPPORT_LEGEND } from "../map/formations";
 import { composeGunbarrel, useStore } from "../store";
 
@@ -51,9 +51,14 @@ function Marker({ p, eff, cx, cy, color, on, onToggle }: {
     : <circle cx={cx} cy={cy} r={r} {...paint} {...h} />;
   // planned well inside the PDP standoff: red dashed ring (frac-hit warning)
   const nearPdp = p.category !== "pdp" && p.pdp_gap_ft != null && p.pdp_gap_ft < PDP_STANDOFF_FT;
+  // adopted BOX stick the BOX flow-unit screen flags: amber ring (flag only)
+  const flowFlagged = p.category === "box" && !!p.flow_flag;
   return (
     <g>
       <circle cx={cx} cy={cy} r={r + 4} fill="transparent" {...h} />
+      {flowFlagged && (
+        <circle cx={cx} cy={cy} r={r + 2.5} fill="none" stroke={FLOW_COLOR} strokeWidth={1.6} pointerEvents="none" />
+      )}
       {nearPdp && (
         <circle cx={cx} cy={cy} r={r + 4} fill="none" stroke="#dc2626"
           strokeWidth={1.2} strokeDasharray="2 1.5" pointerEvents="none" />
@@ -92,6 +97,8 @@ function Tooltip({ p, x, y, handoff }: { p: Pt; x: number; y: number; handoff?: 
           {p.category !== "pdp" && p.pdp_gap_ft != null
             ? row("Nearest PDP", `${Math.round(p.pdp_gap_ft).toLocaleString()} ft 3-D · ${p.pdp_gap_well ?? "?"}`
               + (p.pdp_gap_ft < PDP_STANDOFF_FT ? " ⚠ frac-hit risk" : "")) : null}
+          {p.category === "box" && p.flow_flag
+            ? row("Flow-unit screen", flowText(p.flow_flag, p.flow_over_laterals, p.flow_alt)) : null}
         </tbody>
       </table>
     </div>
@@ -303,6 +310,9 @@ export function GunBarrel() {
         <span style={{ color: "#a1a1aa" }}>· click = cull · ⇧-click = PUD/UPSIDE</span>
         {gb.points.some((p) => p.category !== "pdp" && p.pdp_gap_ft != null && p.pdp_gap_ft < PDP_STANDOFF_FT) && (
           <span style={{ color: "#dc2626" }}>· red ring = within {PDP_STANDOFF_FT} ft (3-D) of a PDP</span>
+        )}
+        {gb.points.some((p) => p.category === "box" && p.flow_flag) && (
+          <span style={{ color: FLOW_COLOR }} title={FLOW_HINT}>· amber ring = BOX flow-unit screen flag</span>
         )}
         {depthBands.length > 0 && (
           <span style={{ color: "#6b7280" }}>· grey = outside depth window

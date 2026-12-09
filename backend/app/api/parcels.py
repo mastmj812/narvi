@@ -22,6 +22,7 @@ from narvi.viz import _to_wgs_geom
 from narvi.warehouse import (
     apply_depth_window,
     apply_handoff_support,
+    apply_flow_screen,
     available_benches,
     bench_summary,
     inventory_from_warehouse,
@@ -69,6 +70,10 @@ def inventory(req: InventoryRequest, conn: psycopg.Connection = Depends(get_conn
     # the same rule and the same producer ring a generated well gets, so the
     # flag shows before anything is saved. A flag only: no stick is dropped.
     check_pdp_standoff(conn, parcel, wells)
+    # BOX flow-unit screen on the adoptable BOX sticks: the stored warehouse
+    # flag (adjacent benches planned denser than anyone has drilled nearby).
+    # A flag only: every stick stays adoptable.
+    apply_flow_screen(conn, wells)
     unit_wells = [w for w in wells if not w.context]
     benches = bench_summary(unit_wells)                     # overlap inventory -> curate
     # Generation menu = the basin's FULL strat column (generate exists for benches
@@ -84,7 +89,7 @@ def inventory(req: InventoryRequest, conn: psycopg.Connection = Depends(get_conn
     def _bm(b):
         return BenchInfoModel(
             formation=b.formation, median_tvd_ft=b.median_tvd_ft, n_pdp=b.n_pdp,
-            n_pud=b.n_pud, n_res=b.n_res, n_box=b.n_box,
+            n_pud=b.n_pud, n_res=b.n_res, n_box=b.n_box, n_flow=b.n_flow,
             suggested_spacing_ft=b.suggested_spacing_ft,
             note=b.note, n_supported=b.n_supported, depth_allowed=b.depth_allowed,
             strat_rank=b.strat_rank, tvd_basis=b.tvd_basis, tvd_local=b.tvd_local)

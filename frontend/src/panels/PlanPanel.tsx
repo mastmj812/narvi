@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { PDP_STANDOFF_FT, type Category, type Params, type WellType } from "../api/client";
+import { FLOW_COLOR, FLOW_HINT, PDP_STANDOFF_FT, flowText, type Category, type Params, type WellType } from "../api/client";
 import { colorForBlueox } from "../map/formations";
 import {
   benchRows, composeGunbarrel, dealIdFor, genStale, useStore, zonesForGenerate,
@@ -283,6 +283,11 @@ export function PlanPanel() {
             (b.n_supported != null && b.n_box > 0)
               ? `${b.n_supported}/${b.n_box} supp` : null,
           ].filter(Boolean).join(" · ") || "no control";
+          // BOX flow-unit screen on this bench's in-unit BOX sticks (flag only)
+          const flowPt = b.n_flow > 0 ? planPts.find((p) => p.formation === b.formation && p.flow_flag) : undefined;
+          const flowBadge = b.n_flow > 0
+            ? `${b.n_flow === b.n_box ? "all " : ""}${b.n_flow} of ${b.n_box} BOX sticks ${flowText(flowPt?.flow_flag ?? "row", flowPt?.flow_over_laterals, flowPt?.flow_alt)}`
+            : null;
           const sp = benchSpacing[b.formation] ?? b.suggested_spacing_ft ?? params.spacing_ft;
           const opts = benchOpts[b.formation] ?? {};
           return (
@@ -321,6 +326,11 @@ export function PlanPanel() {
                   <option value="off">off</option>
                 </select>
               </div>
+              {flowBadge && (
+                <div title={FLOW_HINT} style={{ color: FLOW_COLOR, fontSize: 10, margin: "-1px 0 3px 18px" }}>
+                  ⚑ {flowBadge}
+                </div>
+              )}
               {src === "generate" && (
                 <>
                   <div className="field" style={{ paddingLeft: 12 }}>
