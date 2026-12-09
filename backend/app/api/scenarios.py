@@ -24,7 +24,7 @@ from narvi import (
 from narvi.generate import CLIP_NOTE_PREFIX, clipped_row_notes
 from narvi.records import InventoryWell, ScenarioParams
 from narvi.warehouse import (
-    apply_handoff_support, apply_novi_rep, inventory_from_warehouse,
+    apply_flow_screen, apply_handoff_support, apply_novi_rep, inventory_from_warehouse,
     project_gunbarrel,
 )
 
@@ -229,6 +229,8 @@ def prepare_curate(
     # frac-hit flag on the kept BOX sticks: the pdp_gap_* annotation rides each
     # well's detail and the flags ride warehouse_notes, as on a composed save
     standoff = check_pdp_standoff(conn, parcel, wells)
+    # BOX flow-unit screen: flow_* rides each kept BOX stick's detail, one note per bench
+    standoff = standoff + apply_flow_screen(conn, wells)
     # synthetic header params: a curate baseline is pass-through singles, not a run
     p = ScenarioParams(
         scenario_id=req.scenario_id, deal_id=req.deal_id, formation="", target_tvd_ft=0.0,
@@ -321,6 +323,7 @@ def prepare_composed(
     # frac-hit check on what actually persists (after culls): the pdp_gap_*
     # annotation rides each well's detail, the flags ride warehouse_notes
     notes = list(notes) + check_pdp_standoff(conn, parcel, wells)
+    notes = notes + apply_flow_screen(conn, wells)          # BOX flow-unit screen, flag only
     # after culls + overrides (both key on the short generated names): persisted
     # names carry the scenario label so merged-scenario consumers stay unique
     qualify_planned_names(wells, req.name or req.deal_id)

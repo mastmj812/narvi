@@ -83,6 +83,7 @@ export interface BenchRow {
   median_tvd_ft: number | null;
   n_pdp: number;
   n_box: number;                  // adoptable BOX sticks
+  n_flow: number;                 // in-unit BOX sticks the BOX flow-unit screen flags
   suggested_spacing_ft: number | null;
   hasBox: boolean;                // any in-unit BOX stick to adopt
   n_supported: number | null;     // BOX sticks with offset support; null in dev-only
@@ -132,7 +133,7 @@ export function benchRows(
   for (const b of s.devBenches) {
     map.set(b.formation, {
       formation: b.formation, median_tvd_ft: b.median_tvd_ft,
-      n_pdp: b.n_pdp, n_box: b.n_box ?? 0,
+      n_pdp: b.n_pdp, n_box: b.n_box ?? 0, n_flow: 0,
       suggested_spacing_ft: b.suggested_spacing_ft, hasBox: false,
       n_supported: null,
       depthAllowed: depthAllowedFor(b.median_tvd_ft, w),
@@ -146,7 +147,7 @@ export function benchRows(
     map.set(b.formation, {
       formation: b.formation,
       median_tvd_ft: tvd,
-      n_pdp: b.n_pdp, n_box: b.n_box ?? 0,
+      n_pdp: b.n_pdp, n_box: b.n_box ?? 0, n_flow: b.n_flow ?? 0,
       suggested_spacing_ft: dev?.suggested_spacing_ft ?? b.suggested_spacing_ft,
       hasBox: (b.n_box ?? 0) > 0,
       n_supported: b.n_supported ?? null,

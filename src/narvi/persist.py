@@ -267,6 +267,10 @@ def _well_from_detail(detail: dict) -> InventoryWell:
         pdp_gap_horiz_ft=detail.get("pdp_gap_horiz_ft"),
         pdp_gap_dtvd_ft=detail.get("pdp_gap_dtvd_ft"),
         pdp_gap_well=detail.get("pdp_gap_well"),
+        # BOX flow-unit screen annotation, as it stood at the save
+        flow_flag=detail.get("flow_flag"),
+        flow_over_laterals=detail.get("flow_over_laterals"),
+        flow_alt=detail.get("flow_alt"),
     )
 
 

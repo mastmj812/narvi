@@ -125,6 +125,7 @@ class BenchInfoModel(BaseModel):
     n_pud: int                       # legacy, always 0 (Novi sticks are no longer locations)
     n_res: int                       # legacy, always 0
     n_box: int = 0                   # adoptable BOX sticks
+    n_flow: int = 0                  # of those in the unit, flagged by the BOX flow-unit screen
     suggested_spacing_ft: float | None
     note: str
     n_supported: int | None = None   # BOX sticks with offset support; null in dev menu

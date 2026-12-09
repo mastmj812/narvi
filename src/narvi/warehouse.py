@@ -463,6 +463,9 @@ class BenchInfo:
     # adoptable BOX sticks (engineering_db box.location_stick, record set,
     # counts as inventory). Appended last per the positional-construction rule.
     n_box: int = 0
+    # adopted BOX sticks of this bench the BOX flow-unit screen flags
+    # (apply_flow_screen). 0 in the dev menu (ring counts are not the unit's).
+    n_flow: int = 0
 
 
 # Stratigraphic columns, shallow -> deep, in formation_blueox codes. The bench
@@ -913,6 +916,69 @@ def _box_well(location_id, set_id, fb, tvd, name, well_type, status, spacing_ft,
     return well, (sum(m[0] for m in mids) / len(mids), sum(m[1] for m in mids) / len(mids))
 
 
+# The BOX flow-unit screen (engineering_db sql/81): one row per FLAGGED stick of
+# the record screens. BOX sets density one bench at a time, so adjacent benches
+# each get full credit; the screen flags whole bench rows where a 300 ft TVD
+# window of the DSU plans 2 or more laterals above the most drilled in those
+# benches within 5 mi. narvi shows it; it never changes what is adopted.
+_FLOW_SQL = """
+    SELECT location_id, choice, laterals_over, array_to_string(alternate_benches, '/')
+    FROM box.stick_screen_record
+    WHERE set_id = ANY(%(sets)s) AND location_id = ANY(%(ids)s)
+"""
+
+
+def flow_note(bench: str, flagged: int, of: int, choice: str | None,
+              over: float | None, alt: str | None) -> str:
+    """One line per bench for warehouse_notes / the plan panel."""
+    t = f"BOX flow-unit screen: {bench} {flagged} of {of} adopted BOX stick(s) flagged"
+    if over is not None:
+        t += f", window {over:.1f} laterals over the most drilled nearby"
+    if choice == "reviewer":
+        t += f"; {bench} or {alt}: reviewer's choice from local offsets"
+    elif choice == "either" and alt:
+        t += f"; either/or with {alt}"
+    return t
+
+
+def apply_flow_screen(conn: psycopg.Connection, wells: list[InventoryWell]) -> list[str]:
+    """Annotate adopted BOX sticks with the stored BOX flow-unit screen
+    (flow_flag / flow_over_laterals / flow_alt) and return one note per bench
+    that holds a flagged stick. A FLAG only: `wells` is never filtered,
+    reordered or moved, and a flagged stick stays adoptable. The annotation is
+    always rewritten from the warehouse (a stick the screen no longer flags is
+    cleared). A warehouse without the screen (sql/81 not applied) flags nothing."""
+    box = [w for w in wells if w.category == "box" and not w.context
+           and w.stick_id is not None and w.box_set_id is not None]
+    for w in box:
+        w.flow_flag = w.flow_over_laterals = w.flow_alt = None
+    if not box:
+        return []
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('box.stick_screen_record') IS NOT NULL")
+        if not cur.fetchone()[0]:
+            return []
+        cur.execute(_FLOW_SQL, {"sets": sorted({int(w.box_set_id) for w in box}),
+                                "ids": sorted({int(w.stick_id) for w in box})})
+        hit = {int(r[0]): r[1:] for r in cur.fetchall()}
+    per: dict[str, list[InventoryWell]] = {}
+    for w in box:
+        per.setdefault(w.formation, []).append(w)
+        f = hit.get(int(w.stick_id))
+        if f is not None:
+            w.flow_flag = f[0]
+            w.flow_over_laterals = round(float(f[1]), 1) if f[1] is not None else None
+            w.flow_alt = f[2] or None
+    notes = []
+    for bench, ws in per.items():
+        fl = [w for w in ws if w.flow_flag]
+        if fl:
+            worst = max(fl, key=lambda w: w.flow_over_laterals or 0.0)
+            notes.append(flow_note(bench, len(fl), len(ws), worst.flow_flag,
+                                   worst.flow_over_laterals, worst.flow_alt))
+    return notes
+
+
 def _axial_dist_deg(a: float, b: float) -> float:
     """Distance between two axial bearings on the [0, 180) circle (1° and
     179° are 2° apart — a line has no direction)."""
@@ -1314,7 +1380,7 @@ def bench_summary(wells: list[InventoryWell]) -> list[BenchInfo]:
     'pud' / 'res' wells of an old saved scenario count with the BOX sticks."""
     agg: dict[str, dict] = {}
     for w in wells:
-        d = agg.setdefault(w.formation, {"pdp": 0, "box": 0, "tvds": [], "supported": 0})
+        d = agg.setdefault(w.formation, {"pdp": 0, "box": 0, "tvds": [], "supported": 0, "flow": 0})
         if w.category == "pdp":
             d["pdp"] += 1
         elif w.category in PLANNED_STICK_CATEGORIES:
@@ -1323,6 +1389,8 @@ def bench_summary(wells: list[InventoryWell]) -> list[BenchInfo]:
         # within 3 mi (apply_handoff_support). pdp wells aren't scored.
         if w.category in PLANNED_STICK_CATEGORIES and (w.pdp_count_3mi or 0) > 0:
             d["supported"] += 1
+        if w.category == "box" and w.flow_flag:
+            d["flow"] += 1
         if w.target_tvd_ft:
             d["tvds"].append(w.target_tvd_ft)
     out: list[BenchInfo] = []
@@ -1332,9 +1400,11 @@ def bench_summary(wells: list[InventoryWell]) -> list[BenchInfo]:
         srcs = [f"{d[k]} {k.upper()}" for k in ("pdp", "box") if d[k]]
         if n_stick:
             srcs.append(f"{d['supported']}/{n_stick} supp")
+        if d["flow"]:
+            srcs.append(f"{d['flow']}/{n_stick} flow-flagged")
         note = (f"{fb} @ {med:,.0f} ft TVD ({', '.join(srcs)})"
                 if med is not None else f"{fb} ({', '.join(srcs)})")
         out.append(BenchInfo(fb, med, d["pdp"], 0, 0, None, note,
-                             n_supported=d["supported"], n_box=d["box"]))
+                             n_supported=d["supported"], n_box=d["box"], n_flow=d["flow"]))
     out.sort(key=lambda b: b.median_tvd_ft if b.median_tvd_ft is not None else 1e9)
     return out

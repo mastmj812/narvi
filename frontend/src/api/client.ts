@@ -84,6 +84,9 @@ export interface GunbarrelData {
     context?: boolean;               // near-parcel PDP background (not unit inventory)
     // nearest co-extent PDP in 3-D (narvi.proximity) — planned wells only
     pdp_gap_ft?: number | null; pdp_gap_well?: string | null;
+    // BOX flow-unit screen on an adopted BOX stick (flag only; null = not flagged):
+    // 'row' | 'either' | 'reviewer', the laterals its window is over, the alternate bench row(s)
+    flow_flag?: string | null; flow_over_laterals?: number | null; flow_alt?: string | null;
     offset_ft: number; tvd_ft: number;
   }[];
   links: {
@@ -141,6 +144,7 @@ export interface BenchInfo {
   n_pud: number;                   // legacy, always 0 (Novi sticks are no longer locations)
   n_res: number;                   // legacy, always 0
   n_box?: number;                  // adoptable BOX sticks
+  n_flow?: number;                 // of those in the unit, flagged by the BOX flow-unit screen
   suggested_spacing_ft: number | null;
   note: string;
   n_supported?: number | null;     // BOX sticks with offset support
@@ -397,3 +401,19 @@ export const api = {
 };
 
 export const WAREHOUSE_STACK = ["AVA_0", "BS2_S", "BS3_C", "WCXY", "WCA_1", "WCA_2", "WCB_1", "WCC"];
+
+// BOX flow-unit screen (engineering_db box.stick_screen_record): BOX sets stick density one bench at a
+// time, so adjacent benches each get full credit. The stored screen flags WHOLE bench rows where a
+// 300 ft TVD window of the DSU plans 2 or more laterals above the most drilled in those benches within
+// 5 mi. A flag only: a flagged stick is still adoptable inventory.
+export const FLOW_COLOR = "#b45309";
+export const FLOW_HINT =
+  "BOX flow-unit screen: a 300 ft TVD window of the DSU plans 2 or more laterals above the most drilled in those "
+  + "benches within 5 mi; the whole bench row with the least drilled precedent is flagged. Flag only: the sticks stay adoptable.";
+export function flowText(flag: string | null | undefined, over?: number | null, alt?: string | null): string {
+  if (!flag) return "";
+  const o = over != null ? `window ${over.toFixed(1)} laterals over` : "window over";
+  if (flag === "reviewer") return `flagged, ${o}; or ${alt ?? "its pair"}: reviewer's choice`;
+  if (flag === "either") return `flagged, ${o}; either/or with ${alt ?? "a substitute bench"}`;
+  return `flagged, ${o}`;
+}
