@@ -16,6 +16,7 @@ from dataclasses import replace
 
 from pyproj import CRS, Transformer
 from shapely.affinity import rotate
+from shapely.geometry import LineString
 from shapely.geometry.base import BaseGeometry
 
 from .parcel import WORK_EPSG
@@ -26,6 +27,7 @@ from .placement import (
     drillable_window,
     gunbarrel_offset_ft,
     laterals_rotated,
+    longest_segment,
     unrotate,
 )
 from .records import (
@@ -755,3 +757,94 @@ def generate_wine_rack(
               + zero_hint),
     )
     return all_wells, window, report
+
+
+# ---------------------------------------------------------------------------
+# Clipped edge rows (flag only)
+# ---------------------------------------------------------------------------
+# The placer maximises total completed footage and keeps any row over the min
+# lateral, so a row hung within a few tens of feet of a setback line that jogs
+# or is not parallel to the laterals is cut short where the line crosses it
+# (rip_harambe_dsu_6_7: BS2_C-04 at 8,004 ft beside 10,016 ft rows; 30 ft toward
+# the interior drills 10,030 ft). The engineer decides what to do about it
+# (anchor, pin, cull, or accept) — this only says so. Flag only by decision
+# (Michael, 2026-12-09): narvi never moves a row off the set spacing by itself.
+CLIP_NOTE_PREFIX = "clipped edge row: "
+_CLIP_SHORT_FRAC = 0.90        # edge leg under this fraction of the next row = clipped
+_CLIP_RESTORED_FRAC = 0.98     # a probe at/over this fraction of the next row = restored
+_CLIP_PROBE_STEP_FT = 5.0
+
+
+def _clip_side(dx: float, dy: float) -> str:
+    """Compass side of the unit the edge row sits on, from the (east, north)
+    vector pointing from the next row OUT to the edge row."""
+    if abs(dx) >= abs(dy):
+        return "east" if dx > 0 else "west"
+    return "north" if dy > 0 else "south"
+
+
+def clipped_row_notes(window: BaseGeometry | None,
+                      wells: list[InventoryWell]) -> list[str]:
+    """One note per generated EDGE leg that the drillable window cuts short
+    against the next row of its bench, with the smallest move toward the
+    interior (5 ft steps, up to half the gap to the next row) that would drill
+    a full-length row — or the statement that none does (a real cutout).
+    Pure geometry on the placed legs; changes nothing."""
+    if window is None or window.is_empty:
+        return []
+    benches: dict[tuple, list[tuple[float, Leg, InventoryWell]]] = {}
+    for w in wells:
+        if w.category != "generated":
+            continue
+        for leg in w.legs:
+            benches.setdefault((w.formation, w.target_tvd_ft), []).append(
+                (leg.gunbarrel_x_ft, leg, w))
+    notes: list[str] = []
+    minx, miny, maxx, maxy = window.bounds
+    reach = math.hypot(maxx - minx, maxy - miny) + 100.0
+    for rows in benches.values():
+        if len(rows) < 2:
+            continue
+        rows.sort(key=lambda r: r[0])
+        for (_, leg, w), (_, nxt, _) in ((rows[0], rows[1]), (rows[-1], rows[-2])):
+            if leg.length_ft >= _CLIP_SHORT_FRAC * nxt.length_ft:
+                continue
+            hx, hy = leg.heel_xy
+            tx, ty = leg.toe_xy
+            run = math.hypot(tx - hx, ty - hy)
+            if run <= 0:
+                continue
+            ux, uy = (tx - hx) / run, (ty - hy) / run
+            mx, my = (hx + tx) / 2.0, (hy + ty) / 2.0
+            nmx = (nxt.heel_xy[0] + nxt.toe_xy[0]) / 2.0
+            nmy = (nxt.heel_xy[1] + nxt.toe_xy[1]) / 2.0
+            # unit normal pointing from this row toward the next one (interior)
+            px, py = -uy, ux
+            gap_m = (nmx - mx) * px + (nmy - my) * py
+            if gap_m < 0:
+                px, py, gap_m = -px, -py, -gap_m
+            side = _clip_side(-px, -py)
+            want_ft = _CLIP_RESTORED_FRAC * nxt.length_ft
+            limit_ft = gap_m * FT_PER_M / 2.0
+            found: tuple[float, float] | None = None
+            s = _CLIP_PROBE_STEP_FT
+            while s <= limit_ft + 1e-9:
+                d = s / FT_PER_M
+                cx, cy = mx + px * d, my + py * d
+                seg = longest_segment(LineString(
+                    [(cx - ux * reach, cy - uy * reach),
+                     (cx + ux * reach, cy + uy * reach)]).intersection(window))
+                got_ft = seg.length * FT_PER_M if seg is not None else 0.0
+                if got_ft >= want_ft:
+                    found = (s, got_ft)
+                    break
+                s += _CLIP_PROBE_STEP_FT
+            head = (f"{CLIP_NOTE_PREFIX}{w.well_name} is cut to {leg.length_ft:,.0f} ft "
+                    f"by the {side} setback line (next row {nxt.length_ft:,.0f} ft)")
+            if found:
+                notes.append(f"{head}; {found[0]:.0f} ft toward the interior drills "
+                             f"{found[1]:,.0f} ft. Not moved - anchor, pin or cull to act")
+            else:
+                notes.append(f"{head}; no move within {limit_ft:,.0f} ft restores it "
+                             f"(a cutout, not a graze)")
+    return notes
