@@ -61,8 +61,18 @@ def _make_leg(y, x0, x1, centroid, phi, gb) -> Leg:
     """gb = (azimuth_deg, origin_xy): the canonical cross-section frame — offsets
     project the work-CRS leg midpoint onto placement.cross_axis(az) from the
     parcel centroid, the SAME formula the warehouse pass-through uses, so
-    generated and existing wells overlay in one gun-barrel."""
+    generated and existing wells overlay in one gun-barrel.
+
+    The frame azimuth is the bearing ROUNDED to 0.1 deg — the precision the
+    scenario header (and the drop's dsu_meta) persists — while the stick itself
+    is laid on the exact bearing (an edge-snapped lease line is rarely a round
+    number). Projecting on the exact bearing left every offset off the stored
+    frame by (bearing - header) x the leg midpoint's along-axis distance from
+    the centroid: 0.9 ft on a clipped stick 1,046 ft off-centre at 10.351 vs
+    10.4 deg, which failed the Blue Ox section-6 sweep (rip_harambe_dsu_6_7,
+    2026-12-09)."""
     az_deg, origin = gb
+    az_deg = round(az_deg % 180.0, 1)
     heel = unrotate(x0, y, centroid, phi)
     toe = unrotate(x1, y, centroid, phi)
     mid = ((heel[0] + toe[0]) / 2.0, (heel[1] + toe[1]) / 2.0)
