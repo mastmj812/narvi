@@ -142,3 +142,34 @@ def test_uturn_offsets_use_same_frame():
         for leg in w.legs:
             mid_e = (leg.heel_xy[0] + leg.toe_xy[0]) / 2.0
             assert abs(leg.gunbarrel_x_ft - (mid_e - cx) * FT_PER_M) < 1.0
+
+
+def test_offsets_reproduce_from_the_persisted_header_azimuth():
+    """Section-6 invariant at the PERSISTED precision: the header keeps the
+    azimuth at 0.1 deg while the sticks run on the exact bearing (10.351 here,
+    an edge-snapped lease line). Every stored offset must still reproduce from
+    the rounded azimuth + parcel centroid — including clipped sticks whose
+    midpoint sits far off the centroid along the axis, where projecting on the
+    exact bearing drifted ~1 ft per 1,000 ft (rip_harambe_dsu_6_7)."""
+    from shapely.geometry import Polygon
+    m = 1.0 / FT_PER_M
+    # two sections tall with the NW quarter cut out: the west rows are short
+    # and their midpoints sit ~2,500 ft south of the centroid
+    parcel = Polygon([(0, 0), (5280 * m, 0), (5280 * m, 10560 * m),
+                      (2000 * m, 10560 * m), (2000 * m, 5280 * m), (0, 5280 * m)])
+    p = ScenarioParams(formation="BS2_C", target_tvd_ft=9500, azimuth_deg=10.351,
+                       spacing_ft=880, setback_ft=200, min_lateral_ft=3000,
+                       anchor="center")
+    wells, _, _ = generate_scenario(parcel, p)
+    origin = (parcel.centroid.x, parcel.centroid.y)
+    assert len({w.lateral_azimuth_deg for w in wells}) == 1
+    header_az = wells[0].lateral_azimuth_deg
+    assert header_az == 10.4
+    lengths = [w.completed_lateral_ft for w in wells]
+    assert max(lengths) - min(lengths) > 3000      # the fixture really clips
+    for w in wells:
+        for leg in w.legs:
+            mid = ((leg.heel_xy[0] + leg.toe_xy[0]) / 2.0,
+                   (leg.heel_xy[1] + leg.toe_xy[1]) / 2.0)
+            want = gunbarrel_offset_ft(mid, header_az, origin)
+            assert abs(leg.gunbarrel_x_ft - want) <= 0.1, (w.well_name, leg.gunbarrel_x_ft, want)
