@@ -19,6 +19,7 @@ from narvi import (
     parcel_from_geojson,
     scenario_geojson,
 )
+from narvi.generate import clipped_row_notes
 from narvi.warehouse import (
     apply_handoff_support,
     get_connection,
@@ -143,6 +144,9 @@ def run_generate(req: GenerateRequest):
                     f"grid azimuth {sourced_az:.1f} deg places NO wells here — fell back "
                     f"to the parcel long axis ({used:.1f} deg). CROSS-GRID to offset "
                     f"development; set the azimuth override to force the grid.")
+
+        # flag-only: edge rows the setback line cuts short (final well set)
+        notes += clipped_row_notes(window, wells)
 
         # Handoff classification (PDP/PUD/UPSIDE for the workbook inventory
         # tab): score generated sticks against the sql/30 qualifying-PDP gate

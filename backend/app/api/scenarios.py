@@ -21,6 +21,7 @@ from narvi import (
     gunbarrel_data, parcel_from_geojson, persist, qualify_planned_names,
     scenario_geojson,
 )
+from narvi.generate import CLIP_NOTE_PREFIX, clipped_row_notes
 from narvi.records import InventoryWell, ScenarioParams
 from narvi.warehouse import (
     apply_handoff_support, apply_novi_rep, inventory_from_warehouse,
@@ -172,6 +173,10 @@ def prepare_save(
     culled = set(req.culled_wells)
     if culled:
         wells = [w for w in wells if w.well_name not in culled]
+        # the clipped-edge-row flags were judged before the culls: a culled
+        # row must not be flagged, and its neighbour is now the edge row
+        notes = [n for n in notes if not n.startswith(CLIP_NOTE_PREFIX)]
+        notes += clipped_row_notes(window, wells)
     # no name-keyed replace on this legacy path — only the id row is overwritten
     _guard_override_drop(conn, req.deal_id, req.scenario_id, None,
                          req.category_overrides, wells, req.force)
@@ -280,7 +285,7 @@ def prepare_composed(
             parcel=req.parcel, params=req.params, mode="winerack", zones=gen_zones,
             source_azimuth=req.source_azimuth, buffer_ft=req.buffer_ft)
         try:
-            _, p, gwells, _, gnote, notes = run_generate(greq)
+            _, p, gwells, gwindow, gnote, notes = run_generate(greq)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         wells += gwells
@@ -300,6 +305,11 @@ def prepare_composed(
     culled = set(req.culled_wells)
     if culled:
         wells = [w for w in wells if w.well_name not in culled]
+        if gen_zones:
+            # the clipped-edge-row flags were judged before the culls: a culled
+            # row must not be flagged, and its neighbour is now the edge row
+            notes = [n for n in notes if not n.startswith(CLIP_NOTE_PREFIX)]
+            notes += clipped_row_notes(gwindow, wells)
     if not wells:
         raise HTTPException(status_code=400, detail="composed plan has no wells")
     for w in wells:

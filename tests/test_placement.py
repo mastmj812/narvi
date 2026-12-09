@@ -625,3 +625,52 @@ def test_bench_min_lateral_override_keeps_single_sticks():
         Zone("WCA_1", 11800, min_lateral_ft=4000.0, **pin)])
     assert any(w.formation == "WCA_1" for w in kept)
     assert all(w.completed_lateral_ft >= 7000 for w in kept if w.formation == "BS1_S")
+
+
+def _jogged_parcel():
+    """Two sections tall; the west line steps 150 ft east over the north 40 %,
+    so a row hung within 150 ft of the west line loses its north end."""
+    from shapely.geometry import Polygon
+    m = 1.0 / 3.280839895
+    return Polygon([(0, 0), (5280 * m, 0), (5280 * m, 10560 * m),
+                    (150 * m, 10560 * m), (150 * m, 6336 * m), (0, 6336 * m)])
+
+
+def test_clipped_edge_row_is_flagged_not_moved():
+    from narvi.generate import CLIP_NOTE_PREFIX, clipped_row_notes
+    parcel = _jogged_parcel()
+    # a centre-hung pattern shifted so its west row lands 45 ft inside the
+    # south setback line: inside the 150 ft jog, so the north end is cut off
+    p = _params(spacing_ft=1320, anchor="center", min_lateral_ft=4000)
+    wells, window, _ = generate_scenario(parcel, p, row_offset_ft=-250.0,
+                                         optimize_phase=False)
+    by_x = sorted(wells, key=lambda w: w.legs[0].gunbarrel_x_ft)
+    edge, nxt = by_x[0], by_x[1]
+    assert edge.completed_lateral_ft < 0.9 * nxt.completed_lateral_ft   # fixture clips
+    before = [(w.well_name, w.legs[0].heel_xy, w.legs[0].toe_xy) for w in wells]
+    notes = clipped_row_notes(window, wells)
+    assert len(notes) == 1
+    n = notes[0]
+    assert n.startswith(CLIP_NOTE_PREFIX) and edge.well_name in n
+    assert "west setback line" in n and "105 ft toward the interior" in n
+    # flag only: nothing moved
+    assert before == [(w.well_name, w.legs[0].heel_xy, w.legs[0].toe_xy) for w in wells]
+
+
+def test_clean_unit_and_real_cutout_notes():
+    from shapely.geometry import Polygon
+    from narvi.generate import clipped_row_notes
+    wells, window, _ = generate_scenario(synthetic_section(), _params())
+    assert clipped_row_notes(window, wells) == []
+    # NW quarter missing: the short west rows are a cutout, no small move fixes it
+    m = 1.0 / 3.280839895
+    parcel = Polygon([(0, 0), (5280 * m, 0), (5280 * m, 10560 * m),
+                      (2640 * m, 10560 * m), (2640 * m, 5280 * m), (0, 5280 * m)])
+    wells, window, _ = generate_scenario(
+        parcel, _params(spacing_ft=1320, anchor="west", min_lateral_ft=4000))
+    assert clipped_row_notes(window, wells) == []      # edge row matches its neighbour
+    # cull the interior short row: the edge row now sits beside a full row
+    short = sorted(wells, key=lambda w: w.legs[0].gunbarrel_x_ft)
+    kept = [short[0]] + [w for w in wells if w.completed_lateral_ft > 8000]
+    notes = clipped_row_notes(window, kept)
+    assert len(notes) == 1 and "a cutout, not a graze" in notes[0]
